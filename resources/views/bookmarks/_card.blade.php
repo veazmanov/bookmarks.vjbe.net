@@ -1,8 +1,9 @@
 <div
     x-data="{ editing: false, copied: false }"
     data-bookmark-card
-    data-search="{{ Str::lower(($bookmark->name ?: '').' '.$bookmark->displayUrl().' '.$bookmark->tags->pluck('name')->implode(' ')) }}"
-    x-show="search.trim() === '' || $el.dataset.search.includes(search.trim().toLowerCase())"
+    @isset($itemIndex)
+        x-show="matches(bookmarks[{{ $itemIndex }}])"
+    @endisset
     tabindex="0"
     @click="if (!editing) window.open(@js($bookmark->url), '_blank', 'noopener')"
     @keydown.enter="if (!editing) window.open(@js($bookmark->url), '_blank', 'noopener')"
@@ -69,7 +70,7 @@
         <form method="POST" action="{{ route('bookmarks.update', $bookmark) }}" class="space-y-2">
             @csrf
             @method('PUT')
-            <input type="text" name="name" value="{{ $bookmark->name }}" placeholder="Name"
+            <input type="text" name="name" value="{{ $bookmark->name }}" placeholder="Description"
                 class="w-full px-3 py-2 text-sm rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 focus:ring-gray-900 dark:focus:ring-gray-100">
             <input type="url" name="url" value="{{ $bookmark->url }}" required
                 class="w-full px-3 py-2 text-sm rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 focus:ring-gray-900 dark:focus:ring-gray-100">

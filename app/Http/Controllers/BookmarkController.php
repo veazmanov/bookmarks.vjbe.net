@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\BookmarkMetadata;
 use App\Models\Bookmark;
 use App\Models\Tag;
 use Illuminate\Http\RedirectResponse;
@@ -28,17 +29,35 @@ class BookmarkController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function metadata(Request $request, BookmarkMetadata $metadata): array
+    {
+        $validated = $request->validate(['url' => ['required', 'url:http,https', 'max:2048']]);
+
+        return ['description' => $metadata->description($validated['url'])];
+    }
+
+    public function store(Request $request, BookmarkMetadata $metadata): RedirectResponse
     {
         $validated = $request->validate([
-            'url' => ['required', 'url', 'max:2048'],
+            'url' => ['required', 'url:http,https', 'max:2048'],
             'name' => ['nullable', 'string', 'max:1000'],
             'tags' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $bookmark = $request->user()->bookmarks()->create([
+        $bookmarks = $request->user()->bookmarks();
+        $url = $validated['url'];
+        $variants = [$url];
+        if (! parse_url($url, PHP_URL_QUERY) && ! parse_url($url, PHP_URL_FRAGMENT)
+            && in_array(parse_url($url, PHP_URL_PATH), [null, '/'], true)) {
+            $variants = [rtrim($url, '/'), rtrim($url, '/').'/'];
+        }
+        if ((clone $bookmarks)->whereIn('url', $variants)->exists()) {
+            return back()->withInput()->withErrors(['url' => 'You already saved this link.']);
+        }
+
+        $bookmark = $bookmarks->create([
             'url' => $validated['url'],
-            'name' => $validated['name'] ?? null,
+            'name' => $request->has('name') ? $validated['name'] : $metadata->description($url),
         ]);
 
         $this->syncTags($request, $bookmark);
